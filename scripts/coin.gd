@@ -16,6 +16,7 @@ func _on_body_entered(body: Node2D) -> void:
 	if body.is_in_group("player"):
 		collected = true
 		Main.mark_removed(self)
+		Main.add_coin()
 		print("Item collected!")
 
 		# The sound player is a child of the coin, so the coin must stay alive until the

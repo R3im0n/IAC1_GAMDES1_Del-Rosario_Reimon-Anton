@@ -23,14 +23,37 @@ var removed_cells : Dictionary = {}     # tile layer id -> { cell: true }
 var pending_cells : Dictionary = {}
 var key_counts : Dictionary = {}        # key id -> how many the player has
 var pending_key_delta : Dictionary = {} # changes to key_counts made during this visit
+var coins : int = 0                     # coins collected (saved)
+var pending_coin_delta : int = 0        # coins collected during this visit
+var data : int = 0                      # "Data" collected (saved) - a separate collectible from coins
+var pending_data_delta : int = 0        # Data collected during this visit
+var hud : CanvasLayer                   # the HUD (created below)
+var tutorial_shown := false             # the controls tutorial has been shown in this game
+var player_health : int = -1            # the player's health, carried from level to level (-1 = full health)
 
 # The spawn point the player entered the current level at ("" = the player's starting spot in the scene).
 # Dying sends the player back here, i.e. the start of the level.
 var current_entry_spawn: String = ""
 
 # Called when the node enters the scene tree for the first time.
+# The background music (it plays in a loop from the moment the game starts, in every scene)
+const MUSIC_PATH := "res://assets/sound/wanderer.mp3"
+const MUSIC_DEFAULT_VOLUME := 0.5      # 0 = silent, 1 = full volume
+const SETTINGS_PATH := "user://settings.cfg"
+var music_player : AudioStreamPlayer
+var music_volume : float = MUSIC_DEFAULT_VOLUME   # the player changes this in the pause menu
+
+# Main.gd is used twice (as the autoload and as the root of main.tscn): only the first one makes the HUD
+static var hud_created := false
+
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(Color(0.44,0.12,0.53,1.00))
+	if not hud_created:
+		hud_created = true
+		hud = preload("res://scripts/hud.gd").new()
+		add_child(hud)   # lives in the autoload, so it stays on screen in every level
+		add_child(preload("res://scenes/pause_menu.tscn").instantiate())   # Esc / Select opens it during the game
+		start_music()
 	#diable comment when player_died signal is created properly
 	#_setup_level()
 
@@ -156,6 +179,90 @@ func use_key(id: String) -> void:
 	pending_key_delta[id] = pending_key_delta.get(id, 0) - 1
 
 
+# ----- coins -----
+
+func add_coin(amount: int = 1) -> void:
+	pending_coin_delta += amount
+
+
+func get_coins() -> int:
+	return coins + pending_coin_delta
+
+
+# ----- background music -----
+
+func start_music() -> void:
+	var stream := load(MUSIC_PATH) as AudioStreamMP3
+	if stream == null:
+		push_warning("Music file not found: " + MUSIC_PATH)
+		return
+	stream.loop = true
+
+	load_settings()
+	music_player = AudioStreamPlayer.new()
+	music_player.stream = stream
+	music_player.volume_db = _volume_to_db(music_volume)
+	music_player.process_mode = Node.PROCESS_MODE_ALWAYS    # keeps playing while the game is paused
+	add_child(music_player)
+	music_player.finished.connect(music_player.play)         # just in case the loop flag is ignored: start again
+	music_player.play()
+
+
+# The pause menu's volume slider calls this (value from 0 to 1)
+func set_music_volume(value: float) -> void:
+	music_volume = clampf(value, 0.0, 1.0)
+	if music_player:
+		music_player.volume_db = _volume_to_db(music_volume)
+
+
+func _volume_to_db(value: float) -> float:
+	return linear_to_db(value) if value > 0.0 else -80.0
+
+
+# The chosen volume is remembered between play sessions (in a small file in the user's data folder)
+func load_settings() -> void:
+	var config := ConfigFile.new()
+	if config.load(SETTINGS_PATH) == OK:
+		music_volume = clampf(float(config.get_value("audio", "music_volume", MUSIC_DEFAULT_VOLUME)), 0.0, 1.0)
+
+
+func save_settings() -> void:
+	var config := ConfigFile.new()
+	config.set_value("audio", "music_volume", music_volume)
+	config.save(SETTINGS_PATH)
+
+
+# ----- Data -----
+
+func add_data(amount: int = 1) -> void:
+	pending_data_delta += amount
+
+
+func get_data() -> int:
+	return data + pending_data_delta
+
+
+# ----- on-screen message ("Data collected!") -----
+
+func show_message(text: String, duration: float = 2.0) -> void:
+	if hud:
+		hud.show_message(text, duration)
+
+
+# ----- starting over (the main menu's Play button calls this) -----
+
+func reset_game_state() -> void:
+	removed.clear()
+	removed_cells.clear()
+	key_counts.clear()
+	coins = 0
+	data = 0
+	current_entry_spawn = ""
+	tutorial_shown = false
+	player_health = -1
+	discard_progress()
+
+
 # ----- saving / discarding what happened in the current level -----
 
 func commit_progress() -> void:
@@ -166,10 +273,14 @@ func commit_progress() -> void:
 		removed_cells[id].merge(pending_cells[id])
 	for id in pending_key_delta:
 		key_counts[id] = key_counts.get(id, 0) + pending_key_delta[id]
+	coins += pending_coin_delta
+	data += pending_data_delta
 	discard_progress()
 
 
 func discard_progress() -> void:
+	pending_coin_delta = 0
+	pending_data_delta = 0
 	pending_removed.clear()
 	pending_cells.clear()
 	pending_key_delta.clear()

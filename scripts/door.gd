@@ -6,6 +6,9 @@ const ScreenFade = preload("res://scripts/screen_fade.gd")
 
 ## Must match the key_id of the key that opens this door
 @export var key_id : String = "red"
+## What the player is told when they touch the door without the key.
+## Leave it empty for "<key id> Key required", e.g. "Red Key required".
+@export var locked_message : String = ""
 ## Turn off to let the player open it without a key (handy for testing the transition)
 @export var require_key : bool = true
 @export var fade_time : float = 0.4      # seconds to fade out, and to fade back in
@@ -15,6 +18,7 @@ const ScreenFade = preload("res://scripts/screen_fade.gd")
 @onready var collision_shape : CollisionShape2D = $CollisionShape2D
 
 var opening := false
+var prompt_cooldown := 0.0   # so the "key required" prompt isn't shown over and over
 
 
 func _ready() -> void:
@@ -23,13 +27,33 @@ func _ready() -> void:
 		queue_free()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if opening:
 		return
+	prompt_cooldown = maxf(prompt_cooldown - delta, 0.0)
+
 	for body in open_zone.get_overlapping_bodies():
-		if body.is_in_group("player") and can_open():
+		if not body.is_in_group("player"):
+			continue
+		if can_open():
 			open()
 			return
+		# locked: tell the player what is missing (once they actually touch the door)
+		if prompt_cooldown <= 0.0 and is_touching(body) and body.has_method("show_prompt"):
+			body.show_prompt(get_locked_message(), 2.5)
+			prompt_cooldown = 3.5
+
+
+func get_locked_message() -> String:
+	if locked_message != "":
+		return locked_message
+	return key_id.capitalize() + " Key required"
+
+
+# Is the body right up against the door? (the open zone reaches a bit further than the door itself)
+func is_touching(body: Node2D) -> bool:
+	var half_width : float = (collision_shape.shape as RectangleShape2D).size.x * absf(global_scale.x) / 2.0
+	return absf(body.global_position.x - global_position.x) <= half_width + 14.0
 
 
 func can_open() -> bool:

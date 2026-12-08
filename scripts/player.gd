@@ -43,17 +43,29 @@ var facing : int = 1 # 1 = right, -1 = left (stays set while standing still)
 var is_ducking := false
 var shoot_timer := 0.0
 
-# Shooting cooldown: after shots_per_burst shots you have to wait burst_cooldown seconds
-@export var shots_per_burst : int = 3
-@export var burst_cooldown : float = 0.8
-var shots_fired := 0
-var cooldown_timer := 0.0
+# Ammo (shown on the HUD): every shot uses 1 bullet. When the last bullet is used you can't shoot
+# until all of them have refilled. A partly used magazine also refills, after a short pause.
+@export var shots_per_burst : int = 3          # how many bullets you have when full
+@export var burst_cooldown : float = 0.8       # seconds to refill from empty to full
+@export var ammo_regen_delay : float = 0.5     # pause after a shot before a partly used magazine refills
+
+# The sound of a shot: a different random pitch every time
+const BLASTER_PATH := "res://assets/sound/blaster.mp3"
+@export var shot_pitch_min : float = 0.8       # lowest pitch (1.0 = the sound as it is)
+@export var shot_pitch_max : float = 1.3       # highest pitch
+@export var shot_volume_db : float = -4.0
+var blaster_stream : AudioStream
+var last_shot_pitch := 1.0
+var ammo : float = 3.0                         # fractional while refilling, so the HUD can fill up smoothly
+var reloading := false
+var since_last_shot := 0.0
 
 # Health: enemies call take_damage(). After a hit you are briefly invulnerable (blinks).
 @export var max_health : int = 5
 @export var invulnerable_time : float = 1.0
 @export var knockback : Vector2 = Vector2(260, -350)
 var health : int
+var persists_health := false   # true for the real player: its health is kept in Main between levels
 var invulnerable_timer := 0.0
 
 # Falling / respawning
@@ -66,13 +78,29 @@ var safe_history : Array[Vector2] = []
 
 
 func _ready():
+	# Health carries over from level to level: it is kept in Main (-1 = full health).
+	# Only the first player does this, so the mockPlayer doesn't touch it.
+	persists_health = get_tree().get_first_node_in_group("player") == self
 	health = max_health
+	if persists_health and Main.player_health > 0:
+		health = mini(Main.player_health, max_health)
+	ammo = float(shots_per_burst)
 	start_position = global_position
 	fall_limit_y = find_fall_limit()
 	# give this player its own collision shape so ducking never leaks into other scenes
 	collision_shape_2d.shape = collision_shape_2d.shape.duplicate()
 	push_ray.position = Vector2(0, -10)
 	push_ray.target_position = Vector2(10, 0)
+
+	blaster_stream = load(BLASTER_PATH) as AudioStream
+	if blaster_stream == null:
+		push_warning("Shot sound not found: " + BLASTER_PATH)
+
+	create_prompt_label()
+	# the tutorial runs once per game, on the first player (not on the mockPlayer)
+	if not Main.tutorial_shown and get_tree().get_first_node_in_group("player") == self:
+		Main.tutorial_shown = true
+		show_tutorial.call_deferred()
 
 
 func _physics_process(delta: float) -> void:
@@ -126,7 +154,7 @@ func _physics_process(delta: float) -> void:
 
 	# Shooting
 	shoot_timer = maxf(shoot_timer - delta, 0.0)
-	cooldown_timer = maxf(cooldown_timer - delta, 0.0)
+	update_ammo(delta)
 	update_muzzle(aim_up, direction)
 	if Input.is_action_just_pressed("shoot"):
 		shoot(aim_up)
@@ -151,6 +179,7 @@ func take_damage(amount: int, from_position: Vector2 = Vector2.ZERO) -> void:
 		return
 
 	health -= amount
+	save_health()
 	invulnerable_timer = invulnerable_time
 
 	# knock the player away from whatever hit them
@@ -175,23 +204,104 @@ func die(fell := false) -> void:
 		animated_sprite_2d.play("death")
 
 	await get_tree().create_timer(respawn_delay).timeout
+	if persists_health:
+		Main.player_health = -1   # a new try after dying starts with full health
 	Main.restart_level()
 
 
-# ---------- keys ----------
+# Remembers the health for the next level
+func save_health() -> void:
+	if persists_health:
+		Main.player_health = health
 
-# Keys the player is carrying (each matches a door's key_id). Reset when the level reloads.
-var keys : Array[String] = []
 
-func add_key(id: String) -> void:
-	if not keys.has(id):
-		keys.append(id)
+# ---------- prompts above the head ----------
 
-func has_key(id: String) -> bool:
-	return keys.has(id)
+# The controls tutorial: one short prompt after the other.
+# The texts are built from the Input Map (keyboard AND controller), so they always show your real bindings.
+const InputHints = preload("res://scripts/input_hints.gd")
+const TUTORIAL_PROMPT_TIME := 2.4      # seconds each tutorial prompt stays up
+const TUTORIAL_STEP_GAP := 3.0         # seconds from one tutorial prompt to the next
+const PROMPT_ABOVE_FEET := 50.0        # how far above the feet the bottom of the prompt is (just over the head)
 
-func use_key(id: String) -> void:
-	keys.erase(id)
+var prompt_label : Label
+var prompt_tween : Tween
+var tutorial_active := false
+
+
+# The prompt is a sibling of the player (not a child), so it isn't flipped, scaled or tinted along with the player
+func create_prompt_label() -> void:
+	prompt_label = Label.new()
+	prompt_label.visible = false
+	prompt_label.modulate.a = 0.0
+	prompt_label.z_index = 100
+	prompt_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt_label.add_theme_font_size_override("font_size", 12)
+	prompt_label.add_theme_color_override("font_outline_color", Color.BLACK)
+	prompt_label.add_theme_constant_override("outline_size", 4)
+
+	# a dark rounded bubble behind the text
+	var bubble := StyleBoxFlat.new()
+	bubble.bg_color = Color(0, 0, 0, 0.6)
+	bubble.set_corner_radius_all(4)
+	bubble.content_margin_left = 7
+	bubble.content_margin_right = 7
+	bubble.content_margin_top = 3
+	bubble.content_margin_bottom = 3
+	prompt_label.add_theme_stylebox_override("normal", bubble)
+
+	get_parent().add_child.call_deferred(prompt_label)   # deferred: the parent is still setting up its children
+
+
+# Shows `text` just above the player's head for `duration` seconds, then fades it out
+func show_prompt(text: String, duration: float = 3.0, from_tutorial: bool = false) -> void:
+	if not is_instance_valid(prompt_label) or not prompt_label.is_inside_tree():
+		return
+	if not from_tutorial:
+		tutorial_active = false   # a more important prompt (like a locked door) cancels the rest of the tutorial
+
+	prompt_label.text = text
+	prompt_label.reset_size()
+	prompt_label.visible = true
+	_update_prompt_position()
+
+	if prompt_tween:
+		prompt_tween.kill()
+	prompt_label.modulate.a = 0.0
+	prompt_tween = create_tween()
+	prompt_tween.tween_property(prompt_label, "modulate:a", 1.0, 0.2)
+	prompt_tween.tween_interval(duration)
+	prompt_tween.tween_property(prompt_label, "modulate:a", 0.0, 0.4)
+	prompt_tween.tween_callback(prompt_label.hide)
+
+
+func get_tutorial_steps() -> Array[String]:
+	return [
+		InputHints.both(["left", "right"], [JOY_AXIS_LEFT_Y]) + "  to move",
+		InputHints.both(["jump"]) + "  to jump",
+		InputHints.both(["shoot"]) + "  to shoot",
+		"Hold " + InputHints.both(["up"]) + "  to aim up\nHold " + InputHints.both(["down"]) + "  to duck",
+	]
+
+
+func show_tutorial() -> void:
+	tutorial_active = true
+	for step in get_tutorial_steps():
+		if not tutorial_active:
+			return
+		show_prompt(step, TUTORIAL_PROMPT_TIME, true)
+		await get_tree().create_timer(TUTORIAL_STEP_GAP).timeout
+	tutorial_active = false
+
+
+func _process(_delta: float) -> void:
+	if is_instance_valid(prompt_label) and prompt_label.visible:
+		_update_prompt_position()
+
+
+func _update_prompt_position() -> void:
+	prompt_label.global_position = global_position + Vector2(-prompt_label.size.x / 2.0, -PROMPT_ABOVE_FEET - prompt_label.size.y)
 
 
 # ---------- falling off the map ----------
@@ -200,6 +310,7 @@ func use_key(id: String) -> void:
 # If that was the last health point, it counts as dying (the level restarts).
 func fall_respawn() -> void:
 	health -= 1
+	save_health()
 	if health <= 0:
 		die(true)
 		return
@@ -284,8 +395,8 @@ func update_muzzle(aim_up: bool, direction: float) -> void:
 
 
 func shoot(aim_up: bool) -> void:
-	if cooldown_timer > 0.0:
-		return   # still cooling down after the last burst
+	if reloading or ammo < 1.0:
+		return   # out of bullets: wait until they have all refilled
 
 	var b = bullet.instantiate()
 	get_parent().add_child(b)
@@ -297,11 +408,51 @@ func shoot(aim_up: bool) -> void:
 	else:
 		b.direction = facing   # uses facing, NOT the input, so it also works standing still
 	shoot_timer = SHOOT_ANIM_TIME
+	play_shot_sound()
 
-	shots_fired += 1
-	if shots_fired >= shots_per_burst:
-		shots_fired = 0
-		cooldown_timer = burst_cooldown
+	ammo -= 1.0
+	since_last_shot = 0.0
+	if ammo < 1.0:
+		reloading = true   # that was the last bullet: no shooting until the magazine is full again
+
+
+# Plays the shot sound at a random pitch, always noticeably different from the previous shot's
+func play_shot_sound() -> void:
+	if blaster_stream == null:
+		return
+
+	var pitch := randf_range(shot_pitch_min, shot_pitch_max)
+	var tries := 0
+	while absf(pitch - last_shot_pitch) < 0.08 and tries < 10:
+		pitch = randf_range(shot_pitch_min, shot_pitch_max)
+		tries += 1
+	last_shot_pitch = pitch
+
+	# a new little player for every shot, so quick shots overlap instead of cutting each other off
+	# (and each one keeps its own pitch)
+	var sound := AudioStreamPlayer2D.new()
+	sound.stream = blaster_stream
+	sound.pitch_scale = pitch
+	sound.volume_db = shot_volume_db
+	add_child(sound)
+	sound.finished.connect(sound.queue_free)
+	sound.play()
+
+
+# Refills the bullets a little every frame
+func update_ammo(delta: float) -> void:
+	since_last_shot += delta
+	var full := float(shots_per_burst)
+	if ammo >= full:
+		ammo = full
+		reloading = false
+		return
+
+	# refills straight away once empty, or after a short pause if only partly used
+	if reloading or since_last_shot >= ammo_regen_delay:
+		ammo = minf(ammo + full / burst_cooldown * delta, full)
+		if ammo >= full:
+			reloading = false
 
 
 # ---------- ducking ----------

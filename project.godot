@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="MetroidVania"
-run/main_scene="uid://blry8om8wgg6g"
+run/main_scene="uid://c6dwhttscw0bu"
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/icon="res://icon.svg"
 

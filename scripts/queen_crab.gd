@@ -111,13 +111,22 @@ func activate() -> void:
 		start_chase()
 
 
+# Stops the fight: the boss stops chasing and goes idle (it can't be hurt while it is calm either).
+# Called by the BossArena when the player leaves the arena. An attack that is already underway
+# finishes (the claw is already coming down), then the boss settles down.
+func deactivate() -> void:
+	active = false
+	if state == State.CHASE:
+		state = State.IDLE
+
+
 func start_chase() -> void:
 	state = State.CHASE
 	chase_timer = randf_range(chase_time_min, chase_time_max)
 
 
 func chase(delta: float) -> void:
-	if not player_is_targetable() or distance_to_player() > aggro_range * 1.5:
+	if not active or not player_is_targetable() or distance_to_player() > aggro_range * 1.5:
 		state = State.IDLE
 		return
 
@@ -159,7 +168,10 @@ func start_attack() -> void:
 
 	if state == State.DEAD:
 		return
-	start_chase()
+	if active:
+		start_chase()
+	else:
+		state = State.IDLE    # the player left the arena during the attack: calm down
 
 
 # One smash with the claw on the side the player is standing on
@@ -171,7 +183,7 @@ func attack_single() -> void:
 func attack_combo() -> void:
 	var first := side_toward_player()
 	await smash(first)
-	if state == State.DEAD:
+	if state == State.DEAD or not active:
 		return
 	await smash(-first, 1.7)
 

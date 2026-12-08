@@ -1,0 +1,70 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/end_screen.gd" id="1_end"]
+[ext_resource type="Script" path="res://scripts/menu_button.gd" id="2_btn"]
+[ext_resource type="Texture2D" path="res://assets/images/menuButtons/Exit button-Sheet.png" id="3_exit"]
+
+[node name="EndScreen" type="CanvasLayer"]
+process_mode = 3
+layer = 90
+script = ExtResource("1_end")
+
+[node name="Root" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 1)
+
+[node name="Center" type="CenterContainer" parent="Root"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Box" type="VBoxContainer" parent="Root/Center"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Thanks" type="Label" parent="Root/Center/Box"]
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.15, 0.02, 0.2, 1)
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 32
+text = "Thank you for playing!"
+horizontal_alignment = 1
+
+[node name="Heading" type="Label" parent="Root/Center/Box"]
+modulate = Color(1, 1, 1, 0.7)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+text = "CREDITS"
+horizontal_alignment = 1
+
+[node name="Credits" type="Label" parent="Root/Center/Box"]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Spacer" type="Control" parent="Root/Center/Box"]
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+
+[node name="ExitButton" type="Control" parent="Root/Center/Box"]
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("2_btn")
+sheet = ExtResource("3_exit")

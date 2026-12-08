@@ -8,6 +8,7 @@ offset = Vector2(0, -180.145)
 transform = Transform2D(1, 0, 0, 1, 0, -180.145)
 
 [node name="BackgroundParallaxLayer" type="ParallaxLayer" parent="." unique_id=646997299]
+motion_scale = Vector2(0.23, 1)
 motion_mirroring = Vector2(720, 0)
 
 [node name="Sprite2D" type="Sprite2D" parent="BackgroundParallaxLayer" unique_id=1688495790]
@@ -28,7 +29,7 @@ texture = ExtResource("1_yqcdc")
 centered = false
 
 [node name="MiddlegroundParallaxLayer" type="ParallaxLayer" parent="." unique_id=1341193556]
-motion_scale = Vector2(0.9, 1)
+motion_scale = Vector2(0.5, 1)
 motion_mirroring = Vector2(816, 0)
 
 [node name="Sprite2D" type="Sprite2D" parent="MiddlegroundParallaxLayer" unique_id=206236555]

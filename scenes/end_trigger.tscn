@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/end_trigger.gd" id="1_trig"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_trig"]
+resource_local_to_scene = true
+size = Vector2(48, 500)
+
+[node name="EndTrigger" type="Area2D"]
+collision_layer = 0
+collision_mask = 2
+script = ExtResource("1_trig")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_trig")
+debug_color = Color(1, 0.8, 0.2, 0.25)
+
+[connection signal="body_entered" from="." to="." method="_on_body_entered"]

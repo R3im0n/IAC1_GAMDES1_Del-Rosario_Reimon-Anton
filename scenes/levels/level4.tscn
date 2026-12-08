@@ -7,6 +7,7 @@
 [ext_resource type="Texture2D" uid="uid://dw73mc581oawd" path="res://assets/images/tileset/gate-01.png" id="5_ev8xs"]
 [ext_resource type="Texture2D" uid="uid://814yrg5bnxfw" path="res://assets/images/tileset/tilesets.png" id="6_q6dln"]
 [ext_resource type="PackedScene" uid="uid://b2d4kjknqfmj4" path="res://scenes/player.tscn" id="8_atlnk"]
+[ext_resource type="PackedScene" path="res://scenes/end_trigger.tscn" id="10_t7v7a"]
 [ext_resource type="Texture2D" uid="uid://bifeuwrv5xpms" path="res://assets/images/tileset/breakable-ttilesets-Sheet-export.png" id="12_1wpw8"]
 [ext_resource type="Script" uid="uid://c6nqlqwibjdlh" path="res://scripts/destructible_tiles.gd" id="13_w1hcc"]
 [ext_resource type="Texture2D" uid="uid://betra14tfsj2f" path="res://assets/images/tileset/stone.png" id="14_ph4mq"]
@@ -893,7 +894,7 @@ zoom = Vector2(1.145, 1.145)
 process_callback = 0
 limit_left = -898
 limit_top = -726
-limit_right = 1192
+limit_right = 457
 limit_bottom = 171
 position_smoothing_enabled = true
 position_smoothing_speed = 10.075
@@ -909,6 +910,9 @@ tile_set = SubResource("TileSet_dtglo")
 [node name="DestructibleTiles" type="TileMapLayer" parent="ground" unique_id=533295372]
 tile_set = SubResource("TileSet_hgky1")
 script = ExtResource("13_w1hcc")
+
+[node name="EndTrigger" parent="ground" unique_id=782577824 instance=ExtResource("10_t7v7a")]
+position = Vector2(431, -78)
 
 [node name="1" type="CanvasLayer" parent="." unique_id=1336920223]
 visible = false

@@ -56,12 +56,16 @@ func _on_body_entered(body: Node2D) -> void:
 		start_fight()
 	if fight_started:
 		lock_camera()
+		if boss and boss.has_method("activate"):
+			boss.activate()    # back in the arena: the boss notices the player again
 
 
 func _on_body_exited(body: Node2D) -> void:
 	if fight_over or not body.is_in_group("player"):
 		return
 	unlock_camera()
+	if boss and boss.has_method("deactivate"):
+		boss.deactivate()      # the player left: the boss stops chasing and goes idle
 
 
 func _on_boss_defeated() -> void:

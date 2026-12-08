@@ -1,0 +1,133 @@
+[gd_scene format=3 uid="uid://c6dwhttscw0bu"]
+
+[ext_resource type="Script" uid="uid://d2lhof15n5rit" path="res://scripts/main_menu.gd" id="1_menu"]
+[ext_resource type="Script" uid="uid://b4i7uu7yci613" path="res://scripts/menu_button.gd" id="2_btn"]
+[ext_resource type="Texture2D" uid="uid://c7q2c6jmsow8a" path="res://assets/images/menuButtons/play button-Sheet.png" id="3_play"]
+[ext_resource type="Texture2D" uid="uid://duepq1fj8abc1" path="res://assets/images/background/middleground-no-fungus.png" id="3_tbmy8"]
+[ext_resource type="Texture2D" uid="uid://bjoynd7j5pwm5" path="res://assets/images/menuButtons/Credit button-Sheet.png" id="4_credit"]
+[ext_resource type="Texture2D" uid="uid://b1vqa2neyrjtm" path="res://assets/images/menuButtons/Exit button-Sheet.png" id="5_exit"]
+[ext_resource type="Texture2D" uid="uid://cp3dwap3u0bbl" path="res://assets/images/background/background.png" id="6_oa1go"]
+
+[node name="MainMenu" type="Control" unique_id=264837855]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="Parallax2D" type="Parallax2D" parent="." unique_id=618666975]
+repeat_size = Vector2(719.11, 0)
+autoscroll = Vector2(-20, 0)
+repeat_times = 2
+
+[node name="Sprite2D" type="Sprite2D" parent="Parallax2D" unique_id=924805402]
+position = Vector2(317.5, 178.5)
+scale = Vector2(2.6458333, 2.0397727)
+texture = ExtResource("6_oa1go")
+offset = Vector2(5.355, 0)
+
+[node name="Sprite2D2" type="Sprite2D" parent="Parallax2D" unique_id=1113568396]
+position = Vector2(317.5, 178.5)
+scale = Vector2(2.6458333, 2.0397727)
+texture = ExtResource("3_tbmy8")
+
+[node name="Center" type="CenterContainer" parent="." unique_id=1073788310]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Layout" type="VBoxContainer" parent="Center" unique_id=80224542]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Center/Layout" unique_id=641460763]
+layout_mode = 2
+theme_override_colors/font_outline_color = Color(0.15, 0.02, 0.2, 1)
+theme_override_constants/outline_size = 10
+theme_override_font_sizes/font_size = 36
+text = "The Wanderer"
+horizontal_alignment = 1
+
+[node name="TitleImage" type="TextureRect" parent="Center/Layout" unique_id=1677687773]
+visible = false
+texture_filter = 1
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Spacer" type="Control" parent="Center/Layout" unique_id=1076451241]
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+
+[node name="PlayButton" type="Control" parent="Center/Layout" unique_id=1156855694]
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("2_btn")
+sheet = ExtResource("3_play")
+
+[node name="CreditsButton" type="Control" parent="Center/Layout" unique_id=1951266432]
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("2_btn")
+sheet = ExtResource("4_credit")
+
+[node name="ExitButton" type="Control" parent="Center/Layout" unique_id=862293019]
+layout_mode = 2
+size_flags_horizontal = 4
+script = ExtResource("2_btn")
+sheet = ExtResource("5_exit")
+
+[node name="CreditsPanel" type="Control" parent="." unique_id=551397251]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="CreditsPanel" unique_id=1462638454]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.82)
+
+[node name="Center" type="CenterContainer" parent="CreditsPanel" unique_id=1219617474]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Box" type="VBoxContainer" parent="CreditsPanel/Center" unique_id=1434058840]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="Heading" type="Label" parent="CreditsPanel/Center/Box" unique_id=1995309248]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+text = "CREDITS"
+horizontal_alignment = 1
+
+[node name="Body" type="Label" parent="CreditsPanel/Center/Box" unique_id=884690305]
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="Hint" type="Label" parent="CreditsPanel/Center/Box" unique_id=1615584672]
+modulate = Color(1, 1, 1, 0.6)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "Click anywhere or press Esc to go back"
+horizontal_alignment = 1
